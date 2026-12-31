@@ -1,0 +1,3 @@
+{"name":"stock-predicter","private":true,"type":"module","scripts":{"dev":"vite","build":"vite build"},
+"dependencies":{"@fontsource-variable/libre-franklin":"^5","lucide-react":"0.383.0","react":"^18.3.1","react-dom":"^18.3.1"},
+"devDependencies":{"@tailwindcss/vite":"^4","@vitejs/plugin-react":"^4","tailwindcss":"^4","vite":"^6"}}

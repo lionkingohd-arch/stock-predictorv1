@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>How the numbers work | Stock Predicter</title><script type="module" src="/src/page.js"></script></head>
+<body><main class="max-w-2xl mx-auto p-4 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:mt-6 [&_p]:mt-2 [&_a]:underline">
+<a href="/">Back to Stock Predicter</a>
+<h1 class="font-serif text-3xl font-bold mt-4">How the numbers work</h1>
+<p>Stock Predicter asks how much pressure a US-listed company’s business is under, starting from public data.</p>
+<h2>DCF value</h2><p>Revenue, operating cash flow and capital spending come from annual reports on SEC EDGAR. Free cash flow is projected for 10 years from recent revenue growth (held between −10% and 20% a year), discounted at 10%, with 2% growth after that. Companies without positive free cash flow are not valued. The model does not suit banks or insurers.</p>
+<h2>Business pressure score</h2><p>From 0 to 100: up to 40 points for slow or falling revenue, up to 40 for thin free cash flow and up to 20 for restructuring, impairment, listing or restatement filings in the past year. It is a screen, not a probability of failure.</p>
+<h2>Predictions</h2><p>Four price patterns vote on each stock. We show how often the same reading was right on that stock in the past. Past results do not repeat reliably.</p><h2>Live predictor</h2><p>It recalculates on every price change and estimates the next move. Second-to-second prices are close to random, so its scorecard tends to sit near 50%.</p><h2>AI forecast</h2><p>Claude searches recent news and gives a view with target prices. It can be wrong.</p>
+<h2>Filings and price moves</h2><p>The timeline links to each 8-K filing. The price change beside it is for that day and does not show that the filing caused it.</p>
+<h2>Sources</h2><p>Prices: Twelve Data. Financials and filings: SEC EDGAR. US inflation: FRED. News: GDELT. Data can be late or wrong, so check the original before relying on it.</p>
+</main></body></html>

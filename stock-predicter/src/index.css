@@ -1,0 +1,12 @@
+@import "tailwindcss";
+@theme { --font-serif: "Libre Franklin Variable", "Libre Franklin", sans-serif; }
+@keyframes tape { to { transform: translateX(-50%); } }
+@layer base {
+  *, ::before, ::after { border-color: var(--color-neutral-200); }
+  body { font-family: "Libre Franklin Variable", "Libre Franklin", sans-serif; font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent; }
+  button { cursor: pointer; transition: background-color .15s, transform .1s; }
+  button:active { transform: scale(.97); }
+  button:hover { filter: brightness(.96); }
+  :focus-visible { outline: 2px solid #00C888; outline-offset: 2px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
