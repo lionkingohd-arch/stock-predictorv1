@@ -2,7 +2,7 @@
 import { rank } from "../src/match.js";
 import { analyse } from "../src/signals.js";
 
-const BIG = "AAPL,MSFT,NVDA,GOOG,AMZN,META,TSLA,AVGO,JPM,LLY,V,XOM,UNH,MA,COST,HD,PG,JNJ,WMT,ORCL";
+const BIG = "AAPL,MSFT,NVDA,GOOG";
 const SEC_UA = process.env.SEC_USER_AGENT || "StockPredicter/1.0 (contact@zorby.de)";
 const SEC = {
   headers: {
@@ -20,6 +20,16 @@ const RANGE = {
   ALL: ["1month", 5000],
 };
 
+const memCache = new Map();
+const getCached = (key, maxAgeMs) => {
+  const hit = memCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.ts > maxAgeMs) return null;
+  return hit.value;
+};
+const getStale = (key) => memCache.get(key)?.value ?? null;
+const setCache = (key, value) => memCache.set(key, { value, ts: Date.now() });
+
 const json = async (url, opts) => {
   const r = await fetch(url, opts);
   if (!r.ok) throw new Error(`${new URL(url).host} returned ${r.status}`);
@@ -36,11 +46,23 @@ const list = async () => {
   return tickers;
 };
 
-async function series(symbol, interval, size) {
-  const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${interval}&outputsize=${size}&apikey=${process.env.TWELVEDATA_API_KEY}`;
-  const d = await json(url);
-  if (d.status === "error") throw new Error(d.message || "Twelve Data error");
-  return d;
+async function series(symbol, interval, size, cacheMs = 300_000) {
+  const key = `series:${symbol}:${interval}:${size}`;
+  const fresh = getCached(key, cacheMs);
+  if (fresh) return fresh;
+
+  const apiKey = process.env.TWELVEDATA_API_KEY || "";
+  const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${interval}&outputsize=${size}&apikey=${encodeURIComponent(apiKey)}`;
+  try {
+    const d = await json(url);
+    if (d.status === "error") throw new Error(d.message || "Twelve Data error");
+    setCache(key, d);
+    return d;
+  } catch (err) {
+    const stale = getStale(key);
+    if (stale) return stale;
+    throw err;
+  }
 }
 
 const bars = (d) =>
@@ -106,7 +128,7 @@ export default async function handler(req, res) {
         exchange,
       }));
     } else if (type === "screen") {
-      const all = await series(BIG, "1week", 150);
+      const all = await series(BIG, "1week", 150, 6 * 3600 * 1000);
       const entries = all?.values ? [[ticker || "BIG", all]] : Object.entries(all || {});
       body = {
         rows: entries
@@ -127,14 +149,28 @@ export default async function handler(req, res) {
           })
           .filter(Boolean),
       };
-      ttl = 3600;
+      ttl = 21600;
     } else if (type === "quote") {
-      const d = await json(
-        `https://api.twelvedata.com/price?symbol=${encodeURIComponent(ticker.replace("-", "."))}&apikey=${process.env.TWELVEDATA_API_KEY}`
-      );
-      if (d.status === "error") throw new Error(d.message);
-      body = { price: +d.price };
-      ttl = 1;
+      const sym = ticker.replace("-", ".");
+      const key = `quote:${sym}`;
+      const cached = getCached(key, 15_000);
+      if (cached) {
+        body = cached;
+      } else {
+        const apiKey = process.env.TWELVEDATA_API_KEY || "";
+        const d = await json(
+          `https://api.twelvedata.com/price?symbol=${encodeURIComponent(sym)}&apikey=${encodeURIComponent(apiKey)}`
+        );
+        if (d.status === "error") {
+          const stale = getStale(key);
+          if (stale) body = stale;
+          else throw new Error(d.message);
+        } else {
+          body = { price: +d.price };
+          setCache(key, body);
+        }
+      }
+      ttl = 15;
     } else if (type === "news") {
       const term = String(q).replace(/[^\w\s&-]/g, "").slice(0, 60) || ticker;
       const d = await json(
@@ -149,15 +185,15 @@ export default async function handler(req, res) {
           })
         ).values(),
       ];
-      ttl = 30;
+      ttl = 300;
     } else if (type === "company") {
       body = await company(ticker);
       ttl = 3600;
     } else if (type === "prices" && RANGE[range]) {
-      body = bars(await series(ticker.replace("-", "."), ...RANGE[range]));
-      ttl = 60;
+      body = bars(await series(ticker.replace("-", "."), ...RANGE[range], 120_000));
+      ttl = 300;
     } else if (type === "market") {
-      const raw = await series("SPY,QQQ,DIA", "1day", 2);
+      const raw = await series("SPY,QQQ,DIA", "1day", 2, 3600 * 1000);
       const entries = raw?.values ? [["SPY", raw]] : Object.entries(raw || {});
       body = entries
         .map(([s, d]) => {
@@ -167,7 +203,7 @@ export default async function handler(req, res) {
           return { s, price: c.c, change: (c.c / a.c - 1) * 100 };
         })
         .filter(Boolean);
-      ttl = 60;
+      ttl = 3600;
     } else if (type === "cpi") {
       const text = await (await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL")).text();
       body = text
@@ -180,7 +216,7 @@ export default async function handler(req, res) {
     } else {
       return res.status(400).json({ error: "Bad request" });
     }
-    res.setHeader("Cache-Control", `s-maxage=${ttl}, stale-while-revalidate=${ttl === 1 ? 1 : 60}`);
+    res.setHeader("Cache-Control", `s-maxage=${ttl}, stale-while-revalidate=${Math.max(60, ttl * 2)}`);
     res.status(200).json(body);
   } catch (e) {
     res.status(502).json({ error: e.message });
